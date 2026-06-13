@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Timeføring</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f5f5f7;
+      --card: #ffffff;
+      --ruben: #3b82f6;
+      --miriam: #ec4899;
+      --green: #22c55e;
+      --red: #ef4444;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 1.25rem 0.75rem;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .topbar h1 { font-size: 1.15rem; font-weight: 700; }
+
+    .page { display: none; flex: 1; flex-direction: column; padding: 1.25rem; gap: 1rem; }
+    .page.active { display: flex; }
+
+    .user-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--border);
+      border-radius: 14px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .user-toggle button {
+      padding: 0.75rem;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: transparent;
+      color: var(--muted);
+      transition: all 0.2s;
+    }
+    .user-toggle button.active[data-user="Ruben"]  { background: var(--ruben);  color: white; box-shadow: 0 2px 8px rgba(59,130,246,0.35); }
+    .user-toggle button.active[data-user="Miriam"] { background: var(--miriam); color: white; box-shadow: 0 2px 8px rgba(236,72,153,0.35); }
+
+    .timer-card {
+      background: var(--card);
+      border-radius: 20px;
+      padding: 2rem 1.5rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.06);
+    }
+    .timer-label { font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+    .timer-digits {
+      font-size: 4rem;
+      font-weight: 800;
+      letter-spacing: -2px;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      line-height: 1;
+      transition: color 0.3s;
+    }
+    .timer-digits.running { color: var(--green); }
+
+    .status-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--border);
+      margin-top: 0.25rem;
+      transition: background 0.3s;
+    }
+    .status-dot.running {
+      background: var(--green);
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 4px rgba(34,197,94,0.2); }
+      50%       { box-shadow: 0 0 0 8px rgba(34,197,94,0.05); }
+    }
+
+    .field-label { font-size: 0.78rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.4rem; }
+
+    textarea {
+      width: 100%;
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 0.85rem 1rem;
+      font-size: 1rem;
+      font-family: inherit;
+      color: var(--text);
+      resize: none;
+      height: 90px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    textarea:focus { border-color: var(--ruben); }
+    textarea::placeholder { color: #aaa; }
+
+    .big-btn {
+      width: 100%;
+      padding: 1.1rem;
+      border: none;
+      border-radius: 16px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .big-btn:active { transform: scale(0.97); }
+    .big-btn:disabled { opacity: 0.35; pointer-events: none; }
+
+    #btn-start  { background: var(--green); color: white; }
+    #btn-stop   { background: var(--red);   color: white; }
+    #btn-cancel { background: none; border: 2px solid var(--border); color: var(--muted); }
+
+    .history-top { display: flex; justify-content: space-between; align-items: center; }
+    .history-top h2 { font-size: 1.1rem; font-weight: 700; }
+
+    .btn-export {
+      background: var(--text);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      padding: 0.55rem 1rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .entry-list { display: flex; flex-direction: column; gap: 0.75rem; }
+
+    .entry-card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 1rem 1.1rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.9rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    }
+    .entry-dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; }
+    .entry-dot.ruben  { background: var(--ruben); }
+    .entry-dot.miriam { background: var(--miriam); }
+    .entry-info { flex: 1; min-width: 0; }
+    .entry-row1 { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .entry-name  { font-weight: 700; font-size: 0.95rem; }
+    .entry-hours { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+    .entry-row2  { font-size: 0.82rem; color: var(--muted); margin-top: 0.2rem; }
+    .entry-desc  { font-size: 0.88rem; color: var(--text); margin-top: 0.3rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .btn-del { background: none; border: none; font-size: 1.1rem; color: #ccc; cursor: pointer; padding: 0.2rem; flex-shrink: 0; }
+    .btn-del:active { color: var(--red); }
+
+    .empty-state { text-align: center; color: var(--muted); padding: 3rem 1rem; font-size: 0.95rem; }
+    .empty-state .icon { font-size: 2.5rem; margin-bottom: 0.5rem; }
+
+    .bottom-nav {
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      position: sticky;
+      bottom: 0;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .nav-btn {
+      background: none;
+      border: none;
+      padding: 0.85rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.2rem;
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+    .nav-btn .icon { font-size: 1.4rem; }
+    .nav-btn.active { color: var(--text); }
+
+    .toast {
+      position: fixed;
+      bottom: 90px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #111;
+      color: white;
+      padding: 0.65rem 1.2rem;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      opacity: 0;
+      transition: opacity 0.2s, transform 0.2s;
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 100;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ── MODAL ── */
+    .modal-backdrop {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 200;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--card);
+      border-radius: 24px 24px 0 0;
+      padding: 1.5rem 1.5rem calc(1.5rem + env(safe-area-inset-bottom));
+      width: 100%;
+      max-width: 520px;
+      animation: slideUp 0.25s ease;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to   { transform: translateY(0); }
+    }
+    .modal h2 { font-size: 1.1rem; font-weight: 700; margin-bottom: 0.25rem; }
+    .modal .sub { font-size: 0.85rem; color: var(--muted); margin-bottom: 1rem; }
+    .modal textarea {
+      height: 110px;
+      margin-bottom: 1rem;
+      font-size: 1rem;
+    }
+    .modal-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 0.75rem; }
+    .btn-modal-cancel { background: var(--bg); border: none; border-radius: 14px; padding: 1rem; font-size: 1rem; font-weight: 600; color: var(--muted); cursor: pointer; }
+    .btn-modal-save   { background: var(--text); border: none; border-radius: 14px; padding: 1rem; font-size: 1rem; font-weight: 700; color: white; cursor: pointer; }
+    .modal-error { color: var(--red); font-size: 0.82rem; margin-bottom: 0.5rem; display: none; }
+  </style>
+</head>
+<body>
+
+<div class="topbar"><h1>Timeføring</h1></div>
+
+<div class="page active" id="page-timer">
+  <div class="user-toggle">
+    <button data-user="Ruben" class="active">Ruben</button>
+    <button data-user="Miriam">Miriam</button>
+  </div>
+
+  <div class="timer-card">
+    <div class="timer-label">Tid jobbet</div>
+    <div class="timer-digits" id="timer-digits">00:00:00</div>
+    <div class="status-dot" id="status-dot"></div>
+  </div>
+
+  <button class="big-btn" id="btn-start">▶ Start</button>
+  <button class="big-btn" id="btn-stop" disabled>■ Ferdig</button>
+  <button class="big-btn" id="btn-cancel" style="display:none">✕ Avbryt</button>
+</div>
+
+<div class="page" id="page-history">
+  <div class="history-top">
+    <h2>Logg</h2>
+    <button class="btn-export" id="btn-export">↓ Eksporter CSV</button>
+  </div>
+  <div class="entry-list" id="entry-list"></div>
+</div>
+
+<div class="bottom-nav">
+  <button class="nav-btn active" id="nav-timer"><span class="icon">⏱</span>Timer</button>
+  <button class="nav-btn" id="nav-history"><span class="icon">📋</span>Logg</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- BESKRIVELSE-MODAL -->
+<div class="modal-backdrop" id="modal-backdrop">
+  <div class="modal">
+    <h2>Hva jobbet du med?</h2>
+    <p class="sub">Skriv en kort beskrivelse før du lagrer økten.</p>
+    <textarea id="modal-desc" placeholder="F.eks. ryddet lager, kjørte varer, hjalp kunde..."></textarea>
+    <div class="modal-error" id="modal-error">Beskrivelse er påkrevd.</div>
+    <div class="modal-actions">
+      <button class="btn-modal-cancel" id="modal-cancel-btn">Avbryt</button>
+      <button class="btn-modal-save"   id="modal-save-btn">Lagre økt</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const KEY = 'timefoering_v1';
+const SESSION_KEY = 'timefoering_session';
+const API = 'https://script.google.com/macros/s/AKfycbxA2Fy5uxBe-vHlzmVqpitMPQDLj416zl9nGCnH8QpzDWEf2QEOLXbK6M61pDTP1CGM/exec';
+
+let currentUser = 'Ruben';
+let startTime = null;
+let endSnapshot = null;   // lagrer sluttid mens modal er åpen
+let tickInterval = null;
+
+function pad(n) { return String(n).padStart(2, '0'); }
+function formatDuration(ms) {
+  var s = Math.floor(Math.max(0, ms) / 1000);
+  return pad(Math.floor(s / 3600)) + ':' + pad(Math.floor((s % 3600) / 60)) + ':' + pad(s % 60);
+}
+function formatTime(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function formatDate(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+
+var elDigits = document.getElementById('timer-digits');
+var elDot    = document.getElementById('status-dot');
+var elStart  = document.getElementById('btn-start');
+var elStop   = document.getElementById('btn-stop');
+var elCancel = document.getElementById('btn-cancel');
+var elList   = document.getElementById('entry-list');
+var elToast  = document.getElementById('toast');
+var elModal  = document.getElementById('modal-backdrop');
+var elMDesc  = document.getElementById('modal-desc');
+var elMErr   = document.getElementById('modal-error');
+
+function setRunning(on) {
+  elDigits.classList.toggle('running', on);
+  elDot.classList.toggle('running', on);
+  elStart.disabled = on;
+  elStop.disabled  = !on;
+  elCancel.style.display = on ? 'block' : 'none';
+}
+
+function tick() { elDigits.textContent = formatDuration(Date.now() - startTime); }
+
+function startTimer() {
+  startTime = new Date();
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify({ person: currentUser, startISO: startTime.toISOString() })); } catch(e) {}
+  setRunning(true);
+  tick();
+  tickInterval = setInterval(tick, 1000);
+}
+
+function stopTimer() {
+  if (!startTime) return;
+  endSnapshot = new Date();
+  clearInterval(tickInterval);
+  tickInterval = null;
+  // Vis modal for beskrivelse
+  elMDesc.value = '';
+  elMErr.style.display = 'none';
+  elModal.classList.add('open');
+  setTimeout(function() { elMDesc.focus(); }, 100);
+}
+
+function saveFromModal() {
+  var desc = elMDesc.value.trim();
+  if (!desc) { elMErr.style.display = 'block'; elMDesc.focus(); return; }
+  elModal.classList.remove('open');
+
+  var ms = endSnapshot - startTime;
+  var hours = parseFloat((ms / 3600000).toFixed(2));
+  saveEntry({
+    id: Date.now(),
+    person: currentUser,
+    date: formatDate(startTime),
+    start: formatTime(startTime),
+    end: formatTime(endSnapshot),
+    hours: hours,
+    description: desc
+  });
+
+  try { localStorage.removeItem(SESSION_KEY); } catch(e) {}
+  startTime = null;
+  endSnapshot = null;
+  elDigits.textContent = '00:00:00';
+  setRunning(false);
+  showToast('✓ ' + hours + 't lagret for ' + currentUser);
+}
+
+function cancelModal() {
+  // Gjenoppta timeren
+  elModal.classList.remove('open');
+  endSnapshot = null;
+  tickInterval = setInterval(tick, 1000);
+}
+
+function cancelTimer() {
+  if (!confirm('Avbryt uten å lagre?')) return;
+  clearInterval(tickInterval);
+  tickInterval = null;
+  startTime = null;
+  endSnapshot = null;
+  try { localStorage.removeItem(SESSION_KEY); } catch(e) {}
+  elDigits.textContent = '00:00:00';
+  setRunning(false);
+  elModal.classList.remove('open');
+}
+
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(function(p) { p.classList.remove('active'); });
+  document.querySelectorAll('.nav-btn').forEach(function(b) { b.classList.remove('active'); });
+  document.getElementById('page-' + name).classList.add('active');
+  document.getElementById('nav-' + name).classList.add('active');
+  if (name === 'history') renderHistory();
+}
+
+function setUser(name) {
+  currentUser = name;
+  document.querySelectorAll('.user-toggle button').forEach(function(b) {
+    b.classList.toggle('active', b.dataset.user === name);
+  });
+}
+
+function getEntries() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch(e) { return []; }
+}
+
+function saveEntry(entry) {
+  // Lagre lokalt
+  var all = getEntries();
+  all.unshift(entry);
+  try { localStorage.setItem(KEY, JSON.stringify(all)); } catch(e) {}
+  // Send til Google Sheets via POST
+  fetch(API, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify(entry)
+  }).catch(function() {});
+}
+
+function deleteEntry(id) {
+  if (!confirm('Slett denne raden?')) return;
+  try { localStorage.setItem(KEY, JSON.stringify(getEntries().filter(function(e) { return e.id !== id; }))); } catch(ex) {}
+  renderHistory();
+}
+
+function renderHistory() {
+  elList.innerHTML = '<div class="empty-state"><div class="icon">⏳</div>Laster logg...</div>';
+  fetch(API + '?action=getAll')
+    .then(function(r) { return r.json(); })
+    .then(function(entries) {
+      if (!entries.length) {
+        elList.innerHTML = '<div class="empty-state"><div class="icon">📭</div>Ingen timer registrert ennå</div>';
+        return;
+      }
+      // Nyeste først
+      entries.reverse();
+      elList.innerHTML = entries.map(function(e, i) {
+        return '<div class="entry-card">' +
+          '<div class="entry-dot ' + String(e.person).toLowerCase() + '"></div>' +
+          '<div class="entry-info">' +
+            '<div class="entry-row1"><span class="entry-name">' + e.person + '</span><span class="entry-hours">' + e.hours + ' t</span></div>' +
+            '<div class="entry-row2">' + e.date + ' · ' + e.start + '–' + e.end + '</div>' +
+            '<div class="entry-desc">' + e.description + '</div>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    })
+    .catch(function() {
+      // Fallback til localStorage hvis ingen nett
+      var entries = getEntries();
+      if (!entries.length) {
+        elList.innerHTML = '<div class="empty-state"><div class="icon">📭</div>Ingen timer registrert ennå</div>';
+        return;
+      }
+      elList.innerHTML = entries.map(function(e) {
+        return '<div class="entry-card">' +
+          '<div class="entry-dot ' + e.person.toLowerCase() + '"></div>' +
+          '<div class="entry-info">' +
+            '<div class="entry-row1"><span class="entry-name">' + e.person + '</span><span class="entry-hours">' + e.hours + ' t</span></div>' +
+            '<div class="entry-row2">' + e.date + ' · ' + e.start + '–' + e.end + '</div>' +
+            '<div class="entry-desc">' + e.description + '</div>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    });
+}
+
+function exportExcel() {
+  showToast('Henter data...');
+  fetch(API + '?_=' + Date.now())
+    .then(function(r) { return r.json(); })
+    .then(function(entries) {
+      if (!entries.length) { showToast('Ingen timer å eksportere'); return; }
+      if (typeof XLSX !== 'undefined') { finishExport(entries); return; }
+      var s = document.createElement('script');
+      s.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+      s.onload = function() { finishExport(entries); };
+      s.onerror = function() { showToast('Ingen internett — prøv igjen'); };
+      document.head.appendChild(s);
+    })
+    .catch(function() { showToast('Klarte ikke hente data'); });
+}
+
+function finishExport(entries) {
+  doExport(entries);
+  if (confirm('Excel er lastet ned.\n\nVil du arkivere denne perioden og starte en tom logg? De gamle timene flyttes til en egen fane i Google Sheet.')) {
+    fetch(API, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ action: 'archive' })
+    }).catch(function() {});
+    try { localStorage.removeItem(KEY); } catch(e) {}
+    setTimeout(function() { showToast('Arkivert — ny periode startet'); renderHistory(); }, 1800);
+  }
+}
+
+function doExport(entries) {
+  var RATE = 178;
+  var ws = XLSX.utils.aoa_to_sheet([]);
+
+  XLSX.utils.sheet_add_aoa(ws, [['TIMEFØRING']], { origin: 'A1' });
+  XLSX.utils.sheet_add_aoa(ws, [['Eksportert: ' + formatDate(new Date()) + '   |   Timesats: ' + RATE + ' kr/t']], { origin: 'A2' });
+  XLSX.utils.sheet_add_aoa(ws, [['']], { origin: 'A3' });
+
+  var headers = [['Person','Dato','Start','Slutt','Timer','Beskrivelse','Lønn (kr)']];
+  XLSX.utils.sheet_add_aoa(ws, headers, { origin: 'A4' });
+
+  var rows = entries.map(function(e) {
+    return [e.person, e.date, e.start, e.end, e.hours, e.description, parseFloat((e.hours * RATE).toFixed(2))];
+  });
+  XLSX.utils.sheet_add_aoa(ws, rows, { origin: 'A5' });
+
+  ws['!cols'] = [{ wch: 12 }, { wch: 14 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 40 }, { wch: 12 }];
+
+  // Totaloversikt per person
+  var totals = {};
+  entries.forEach(function(e) {
+    if (!totals[e.person]) totals[e.person] = { hours: 0, pay: 0 };
+    totals[e.person].hours = parseFloat((totals[e.person].hours + e.hours).toFixed(2));
+    totals[e.person].pay   = parseFloat((totals[e.person].pay + e.hours * RATE).toFixed(2));
+  });
+
+  var summaryStart = entries.length + 6;
+  XLSX.utils.sheet_add_aoa(ws, [['', '', '', '', 'TOTALT', '', '']], { origin: 'A' + summaryStart });
+  XLSX.utils.sheet_add_aoa(ws, [['Person', '', '', '', 'Timer', '', 'Lønn (kr)']], { origin: 'A' + (summaryStart + 1) });
+  var i = 0;
+  Object.keys(totals).forEach(function(name) {
+    var r = summaryStart + 2 + i;
+    XLSX.utils.sheet_add_aoa(ws, [[name, '', '', '', totals[name].hours, '', totals[name].pay]], { origin: 'A' + r });
+    i++;
+  });
+
+  var wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Timer');
+  XLSX.writeFile(wb, 'timefoering_' + formatDate(new Date()) + '.xlsx');
+  showToast('Excel lastet ned');
+}
+
+function exportCSV(entries) {
+  var rows = [['Person','Dato','Start','Slutt','Timer','Beskrivelse']];
+  entries.forEach(function(e) { rows.push([e.person, e.date, e.start, e.end, e.hours, e.description || '']); });
+  var csv = rows.map(function(r) {
+    return r.map(function(v) { return '"' + String(v).replace(/"/g,'""') + '"'; }).join(',');
+  }).join('\n');
+  var blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a'); a.href = url; a.download = 'timefoering_' + formatDate(new Date()) + '.csv'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function showToast(msg) {
+  elToast.textContent = msg;
+  elToast.classList.add('show');
+  setTimeout(function() { elToast.classList.remove('show'); }, 2500);
+}
+
+// Koblinger
+elStart.addEventListener('click', startTimer);
+elStop.addEventListener('click', stopTimer);
+elCancel.addEventListener('click', cancelTimer);
+document.getElementById('modal-save-btn').addEventListener('click', saveFromModal);
+document.getElementById('modal-cancel-btn').addEventListener('click', cancelModal);
+document.getElementById('btn-export').addEventListener('click', exportExcel);
+document.getElementById('nav-timer').addEventListener('click', function() { showPage('timer'); });
+document.getElementById('nav-history').addEventListener('click', function() { showPage('history'); });
+document.querySelectorAll('.user-toggle button').forEach(function(btn) {
+  btn.addEventListener('click', function() { setUser(btn.dataset.user); });
+});
+// Send modal med Enter
+elMDesc.addEventListener('keydown', function(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveFromModal(); } });
+
+// Gjenopprett aktiv økt
+(function restore() {
+  try {
+    var saved = localStorage.getItem(SESSION_KEY);
+    if (!saved) return;
+    var s = JSON.parse(saved);
+    var t = new Date(s.startISO);
+    var age = Date.now() - t.getTime();
+    if (age < 0 || age > 12 * 3600 * 1000) { localStorage.removeItem(SESSION_KEY); return; }
+    setUser(s.person);
+    startTime = t;
+    setRunning(true);
+    tick();
+    tickInterval = setInterval(tick, 1000);
+  } catch(e) { try { localStorage.removeItem(SESSION_KEY); } catch(ex) {} }
+})();
+</script>
+</body>
+</html>
