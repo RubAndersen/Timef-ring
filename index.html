@@ -4,6 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
   <title>Timeføring</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <link rel="icon" href="icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Timeføring" />
+  <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0b0d10" media="(prefers-color-scheme: dark)" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -17,6 +25,17 @@
       --text: #111827;
       --muted: #6b7280;
       --border: #e5e7eb;
+      --ink: #111827;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b0d10;
+        --card: #17191d;
+        --text: #f3f4f6;
+        --muted: #9ca3af;
+        --border: #2a2d33;
+      }
     }
 
     body {
@@ -142,7 +161,7 @@
     .history-top h2 { font-size: 1.1rem; font-weight: 700; }
 
     .btn-export {
-      background: var(--text);
+      background: var(--ink);
       color: white;
       border: none;
       border-radius: 10px;
@@ -255,8 +274,23 @@
     }
     .modal-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 0.75rem; }
     .btn-modal-cancel { background: var(--bg); border: none; border-radius: 14px; padding: 1rem; font-size: 1rem; font-weight: 600; color: var(--muted); cursor: pointer; }
-    .btn-modal-save   { background: var(--text); border: none; border-radius: 14px; padding: 1rem; font-size: 1rem; font-weight: 700; color: white; cursor: pointer; }
+    .btn-modal-save   { background: var(--ink); border: none; border-radius: 14px; padding: 1rem; font-size: 1rem; font-weight: 700; color: white; cursor: pointer; }
     .modal-error { color: var(--red); font-size: 0.82rem; margin-bottom: 0.5rem; display: none; }
+
+    .pause-input {
+      width: 100%;
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 0.85rem 1rem;
+      font-size: 1rem;
+      font-family: inherit;
+      color: var(--text);
+      outline: none;
+      margin-bottom: 1rem;
+      transition: border-color 0.2s;
+    }
+    .pause-input:focus { border-color: var(--ruben); }
   </style>
 </head>
 <body>
@@ -302,6 +336,9 @@
     <p class="sub">Skriv en kort beskrivelse før du lagrer økten.</p>
     <textarea id="modal-desc" placeholder="F.eks. ryddet lager, kjørte varer, hjalp kunde..."></textarea>
     <div class="modal-error" id="modal-error">Beskrivelse er påkrevd.</div>
+
+    <div class="field-label">Hvor lenge hadde du pause? (minutter)</div>
+    <input type="number" id="modal-pause" class="pause-input" placeholder="0" min="0" inputmode="numeric" />
     <div class="modal-actions">
       <button class="btn-modal-cancel" id="modal-cancel-btn">Avbryt</button>
       <button class="btn-modal-save"   id="modal-save-btn">Lagre økt</button>
@@ -337,6 +374,7 @@ var elToast  = document.getElementById('toast');
 var elModal  = document.getElementById('modal-backdrop');
 var elMDesc  = document.getElementById('modal-desc');
 var elMErr   = document.getElementById('modal-error');
+var elMPause = document.getElementById('modal-pause');
 
 function setRunning(on) {
   elDigits.classList.toggle('running', on);
@@ -364,6 +402,7 @@ function stopTimer() {
   // Vis modal for beskrivelse
   elMDesc.value = '';
   elMErr.style.display = 'none';
+  elMPause.value = '';
   elModal.classList.add('open');
   setTimeout(function() { elMDesc.focus(); }, 100);
 }
@@ -373,8 +412,12 @@ function saveFromModal() {
   if (!desc) { elMErr.style.display = 'block'; elMDesc.focus(); return; }
   elModal.classList.remove('open');
 
-  var ms = endSnapshot - startTime;
+  var pauseMinutes = parseInt(elMPause.value, 10);
+  if (!(pauseMinutes > 0)) pauseMinutes = 0;
+  var ms = (endSnapshot - startTime) - (pauseMinutes * 60000);
+  if (ms < 0) ms = 0;
   var hours = parseFloat((ms / 3600000).toFixed(2));
+  var fullDesc = desc + (pauseMinutes > 0 ? ' [Pause: ' + pauseMinutes + ' min]' : '');
   saveEntry({
     id: Date.now(),
     person: currentUser,
@@ -382,7 +425,7 @@ function saveFromModal() {
     start: formatTime(startTime),
     end: formatTime(endSnapshot),
     hours: hours,
-    description: desc
+    description: fullDesc
   });
 
   try { localStorage.removeItem(SESSION_KEY); } catch(e) {}
@@ -614,6 +657,12 @@ elMDesc.addEventListener('keydown', function(e) { if (e.key === 'Enter' && !e.sh
     tickInterval = setInterval(tick, 1000);
   } catch(e) { try { localStorage.removeItem(SESSION_KEY); } catch(ex) {} }
 })();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('sw.js').catch(function() {});
+  });
+}
 </script>
 </body>
 </html>
