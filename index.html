@@ -346,6 +346,18 @@
   </div>
 </div>
 
+<!-- BEKREFT-MODAL (erstatter confirm(), som ikke fungerer i hjemskjerm-app-modus på iOS) -->
+<div class="modal-backdrop" id="confirm-backdrop">
+  <div class="modal">
+    <h2 id="confirm-title">Er du sikker?</h2>
+    <p class="sub" id="confirm-text"></p>
+    <div class="modal-actions">
+      <button class="btn-modal-cancel" id="confirm-no-btn">Avbryt</button>
+      <button class="btn-modal-save"   id="confirm-yes-btn">Ja</button>
+    </div>
+  </div>
+</div>
+
 <script>
 const KEY = 'timefoering_v1';
 const SESSION_KEY = 'timefoering_session';
@@ -375,6 +387,28 @@ var elModal  = document.getElementById('modal-backdrop');
 var elMDesc  = document.getElementById('modal-desc');
 var elMErr   = document.getElementById('modal-error');
 var elMPause = document.getElementById('modal-pause');
+var elConfirm     = document.getElementById('confirm-backdrop');
+var elConfirmTitle = document.getElementById('confirm-title');
+var elConfirmText  = document.getElementById('confirm-text');
+var elConfirmYes   = document.getElementById('confirm-yes-btn');
+var elConfirmNo    = document.getElementById('confirm-no-btn');
+
+function showConfirm(text, onYes, title) {
+  elConfirmTitle.textContent = title || 'Er du sikker?';
+  elConfirmText.textContent = text;
+  elConfirm.classList.add('open');
+
+  function cleanup() {
+    elConfirm.classList.remove('open');
+    elConfirmYes.removeEventListener('click', onYesClick);
+    elConfirmNo.removeEventListener('click', onNoClick);
+  }
+  function onYesClick() { cleanup(); onYes(); }
+  function onNoClick() { cleanup(); }
+
+  elConfirmYes.addEventListener('click', onYesClick);
+  elConfirmNo.addEventListener('click', onNoClick);
+}
 
 function setRunning(on) {
   elDigits.classList.toggle('running', on);
@@ -444,15 +478,16 @@ function cancelModal() {
 }
 
 function cancelTimer() {
-  if (!confirm('Avbryt uten å lagre?')) return;
-  clearInterval(tickInterval);
-  tickInterval = null;
-  startTime = null;
-  endSnapshot = null;
-  try { localStorage.removeItem(SESSION_KEY); } catch(e) {}
-  elDigits.textContent = '00:00:00';
-  setRunning(false);
-  elModal.classList.remove('open');
+  showConfirm('Dette sletter den pågående økten uten å lagre den.', function() {
+    clearInterval(tickInterval);
+    tickInterval = null;
+    startTime = null;
+    endSnapshot = null;
+    try { localStorage.removeItem(SESSION_KEY); } catch(e) {}
+    elDigits.textContent = '00:00:00';
+    setRunning(false);
+    elModal.classList.remove('open');
+  }, 'Avbryt uten å lagre?');
 }
 
 function showPage(name) {
@@ -489,9 +524,10 @@ function saveEntry(entry) {
 }
 
 function deleteEntry(id) {
-  if (!confirm('Slett denne raden?')) return;
-  try { localStorage.setItem(KEY, JSON.stringify(getEntries().filter(function(e) { return e.id !== id; }))); } catch(ex) {}
-  renderHistory();
+  showConfirm('Denne raden slettes fra loggen.', function() {
+    try { localStorage.setItem(KEY, JSON.stringify(getEntries().filter(function(e) { return e.id !== id; }))); } catch(ex) {}
+    renderHistory();
+  }, 'Slett denne raden?');
 }
 
 function renderHistory() {
@@ -537,16 +573,17 @@ function renderHistory() {
 }
 
 function startNewPeriod() {
-  if (!confirm('Starte en ny periode?\n\nDe gamle timene flyttes til en egen fane i Google Sheet (slettes ikke), og loggen i appen starter tom.')) return;
-  fetch(API, {
-    method: 'POST',
-    mode: 'no-cors',
-    headers: { 'Content-Type': 'text/plain' },
-    body: JSON.stringify({ action: 'archive' })
-  }).catch(function() {});
-  try { localStorage.removeItem(KEY); } catch(e) {}
-  showToast('Ny periode startet');
-  setTimeout(renderHistory, 1200);
+  showConfirm('De gamle timene flyttes til en egen fane i Google Sheet (slettes ikke), og loggen i appen starter tom.', function() {
+    fetch(API, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ action: 'archive' })
+    }).catch(function() {});
+    try { localStorage.removeItem(KEY); } catch(e) {}
+    showToast('Ny periode startet');
+    setTimeout(renderHistory, 1200);
+  }, 'Starte en ny periode?');
 }
 
 function showToast(msg) {
