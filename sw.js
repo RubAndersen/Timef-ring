@@ -1,8 +1,14 @@
-const CACHE = 'timeforing-v2';
+const CACHE = 'timeforing-v3';
 const ASSETS = ['./index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-180.png'];
 
 self.addEventListener('install', function(e) {
-  e.waitUntil(caches.open(CACHE).then(function(c) { return c.addAll(ASSETS); }));
+  e.waitUntil(
+    caches.open(CACHE).then(function(c) {
+      return Promise.all(ASSETS.map(function(url) {
+        return fetch(url, { cache: 'reload' }).then(function(res) { return c.put(url, res); });
+      }));
+    })
+  );
   self.skipWaiting();
 });
 
@@ -23,7 +29,7 @@ self.addEventListener('fetch', function(e) {
 
   if (isNavigation) {
     e.respondWith(
-      fetch(e.request).then(function(res) {
+      fetch(e.request.url, { cache: 'no-store' }).then(function(res) {
         var clone = res.clone();
         caches.open(CACHE).then(function(c) { c.put(e.request, clone); });
         return res;
