@@ -317,7 +317,7 @@
 <div class="page" id="page-history">
   <div class="history-top">
     <h2>Logg</h2>
-    <button class="btn-export" id="btn-export">↓ Eksporter CSV</button>
+    <button class="btn-export" id="btn-newperiod">🗂 Start ny periode</button>
   </div>
   <div class="entry-list" id="entry-list"></div>
 </div>
@@ -536,88 +536,17 @@ function renderHistory() {
     });
 }
 
-function exportExcel() {
-  showToast('Henter data...');
-  fetch(API + '?_=' + Date.now())
-    .then(function(r) { return r.json(); })
-    .then(function(entries) {
-      if (!entries.length) { showToast('Ingen timer å eksportere'); return; }
-      if (typeof XLSX !== 'undefined') { finishExport(entries); return; }
-      var s = document.createElement('script');
-      s.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
-      s.onload = function() { finishExport(entries); };
-      s.onerror = function() { showToast('Ingen internett — prøv igjen'); };
-      document.head.appendChild(s);
-    })
-    .catch(function() { showToast('Klarte ikke hente data'); });
-}
-
-function finishExport(entries) {
-  doExport(entries);
-  if (confirm('Excel er lastet ned.\n\nVil du arkivere denne perioden og starte en tom logg? De gamle timene flyttes til en egen fane i Google Sheet.')) {
-    fetch(API, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify({ action: 'archive' })
-    }).catch(function() {});
-    try { localStorage.removeItem(KEY); } catch(e) {}
-    setTimeout(function() { showToast('Arkivert — ny periode startet'); renderHistory(); }, 1800);
-  }
-}
-
-function doExport(entries) {
-  var RATE = 178;
-  var ws = XLSX.utils.aoa_to_sheet([]);
-
-  XLSX.utils.sheet_add_aoa(ws, [['TIMEFØRING']], { origin: 'A1' });
-  XLSX.utils.sheet_add_aoa(ws, [['Eksportert: ' + formatDate(new Date()) + '   |   Timesats: ' + RATE + ' kr/t']], { origin: 'A2' });
-  XLSX.utils.sheet_add_aoa(ws, [['']], { origin: 'A3' });
-
-  var headers = [['Person','Dato','Start','Slutt','Timer','Beskrivelse','Lønn (kr)']];
-  XLSX.utils.sheet_add_aoa(ws, headers, { origin: 'A4' });
-
-  var rows = entries.map(function(e) {
-    return [e.person, e.date, e.start, e.end, e.hours, e.description, parseFloat((e.hours * RATE).toFixed(2))];
-  });
-  XLSX.utils.sheet_add_aoa(ws, rows, { origin: 'A5' });
-
-  ws['!cols'] = [{ wch: 12 }, { wch: 14 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 40 }, { wch: 12 }];
-
-  // Totaloversikt per person
-  var totals = {};
-  entries.forEach(function(e) {
-    if (!totals[e.person]) totals[e.person] = { hours: 0, pay: 0 };
-    totals[e.person].hours = parseFloat((totals[e.person].hours + e.hours).toFixed(2));
-    totals[e.person].pay   = parseFloat((totals[e.person].pay + e.hours * RATE).toFixed(2));
-  });
-
-  var summaryStart = entries.length + 6;
-  XLSX.utils.sheet_add_aoa(ws, [['', '', '', '', 'TOTALT', '', '']], { origin: 'A' + summaryStart });
-  XLSX.utils.sheet_add_aoa(ws, [['Person', '', '', '', 'Timer', '', 'Lønn (kr)']], { origin: 'A' + (summaryStart + 1) });
-  var i = 0;
-  Object.keys(totals).forEach(function(name) {
-    var r = summaryStart + 2 + i;
-    XLSX.utils.sheet_add_aoa(ws, [[name, '', '', '', totals[name].hours, '', totals[name].pay]], { origin: 'A' + r });
-    i++;
-  });
-
-  var wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Timer');
-  XLSX.writeFile(wb, 'timefoering_' + formatDate(new Date()) + '.xlsx');
-  showToast('Excel lastet ned');
-}
-
-function exportCSV(entries) {
-  var rows = [['Person','Dato','Start','Slutt','Timer','Beskrivelse']];
-  entries.forEach(function(e) { rows.push([e.person, e.date, e.start, e.end, e.hours, e.description || '']); });
-  var csv = rows.map(function(r) {
-    return r.map(function(v) { return '"' + String(v).replace(/"/g,'""') + '"'; }).join(',');
-  }).join('\n');
-  var blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-  var url = URL.createObjectURL(blob);
-  var a = document.createElement('a'); a.href = url; a.download = 'timefoering_' + formatDate(new Date()) + '.csv'; a.click();
-  URL.revokeObjectURL(url);
+function startNewPeriod() {
+  if (!confirm('Starte en ny periode?\n\nDe gamle timene flyttes til en egen fane i Google Sheet (slettes ikke), og loggen i appen starter tom.')) return;
+  fetch(API, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify({ action: 'archive' })
+  }).catch(function() {});
+  try { localStorage.removeItem(KEY); } catch(e) {}
+  showToast('Ny periode startet');
+  setTimeout(renderHistory, 1200);
 }
 
 function showToast(msg) {
@@ -632,7 +561,7 @@ elStop.addEventListener('click', stopTimer);
 elCancel.addEventListener('click', cancelTimer);
 document.getElementById('modal-save-btn').addEventListener('click', saveFromModal);
 document.getElementById('modal-cancel-btn').addEventListener('click', cancelModal);
-document.getElementById('btn-export').addEventListener('click', exportExcel);
+document.getElementById('btn-newperiod').addEventListener('click', startNewPeriod);
 document.getElementById('nav-timer').addEventListener('click', function() { showPage('timer'); });
 document.getElementById('nav-history').addEventListener('click', function() { showPage('history'); });
 document.querySelectorAll('.user-toggle button').forEach(function(btn) {
