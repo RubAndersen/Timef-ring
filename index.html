@@ -156,6 +156,11 @@
     #btn-start  { background: var(--green); color: white; }
     #btn-stop   { background: var(--red);   color: white; }
     #btn-cancel { background: none; border: 2px solid var(--border); color: var(--muted); }
+    #btn-manual { background: none; border: 2px dashed var(--border); color: var(--text); font-size: 1rem; font-weight: 600; }
+
+    .time-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .modal.scroll { max-height: 92dvh; overflow-y: auto; }
+    .modal input[type="date"], .modal input[type="time"] { min-height: 3.1rem; -webkit-appearance: none; appearance: none; }
 
     .history-top { display: flex; justify-content: space-between; align-items: center; }
     .history-top h2 { font-size: 1.1rem; font-weight: 700; }
@@ -291,6 +296,57 @@
       transition: border-color 0.2s;
     }
     .pause-input:focus { border-color: var(--ruben); }
+
+    /* ── PROSJEKT ── */
+    .project-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--border);
+      border-radius: 12px;
+      padding: 4px;
+      gap: 4px;
+      margin-bottom: 1rem;
+    }
+    .project-toggle button {
+      padding: 0.6rem;
+      border: none;
+      border-radius: 9px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: transparent;
+      color: var(--muted);
+    }
+    .project-toggle button.active { background: var(--card); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,0.12); }
+    .entry-tag {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 0.1rem 0.45rem;
+      border-radius: 6px;
+      background: var(--ink);
+      color: white;
+    }
+    @media (prefers-color-scheme: dark) { .entry-tag { background: var(--text); color: var(--bg); } }
+
+    .history-actions { display: flex; gap: 0.5rem; }
+    .btn-export.secondary { background: none; color: var(--text); border: 2px solid var(--border); }
+
+    .export-select {
+      width: 100%;
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 0.75rem 1rem;
+      font-size: 1rem;
+      font-family: inherit;
+      color: var(--text);
+      outline: none;
+      margin-bottom: 1rem;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .export-summary { font-size: 0.85rem; color: var(--muted); margin-bottom: 1rem; }
   </style>
 </head>
 <body>
@@ -312,12 +368,16 @@
   <button class="big-btn" id="btn-start">▶ Start</button>
   <button class="big-btn" id="btn-stop" disabled>■ Ferdig</button>
   <button class="big-btn" id="btn-cancel" style="display:none">✕ Avbryt</button>
+  <button class="big-btn" id="btn-manual">＋ Legg inn glemt økt</button>
 </div>
 
 <div class="page" id="page-history">
   <div class="history-top">
     <h2>Logg</h2>
-    <button class="btn-export" id="btn-newperiod">🗂 Start ny periode</button>
+    <div class="history-actions">
+      <button class="btn-export secondary" id="btn-export">⬇ Eksport</button>
+      <button class="btn-export" id="btn-newperiod">🗂 Ny periode</button>
+    </div>
   </div>
   <div class="entry-list" id="entry-list"></div>
 </div>
@@ -337,11 +397,79 @@
     <textarea id="modal-desc" placeholder="F.eks. ryddet lager, kjørte varer, hjalp kunde..."></textarea>
     <div class="modal-error" id="modal-error">Beskrivelse er påkrevd.</div>
 
+    <div class="field-label">Prosjekt</div>
+    <div class="project-toggle" id="project-toggle">
+      <button data-project="BRAMS" class="active">BRAMS</button>
+      <button data-project="Annet">Annet</button>
+    </div>
+
     <div class="field-label">Hvor lenge hadde du pause? (minutter)</div>
     <input type="number" id="modal-pause" class="pause-input" placeholder="0" min="0" inputmode="numeric" />
     <div class="modal-actions">
       <button class="btn-modal-cancel" id="modal-cancel-btn">Avbryt</button>
       <button class="btn-modal-save"   id="modal-save-btn">Lagre økt</button>
+    </div>
+  </div>
+</div>
+
+<!-- GLEMT ØKT-MODAL -->
+<div class="modal-backdrop" id="manual-backdrop">
+  <div class="modal scroll">
+    <h2>Legg inn glemt økt</h2>
+    <p class="sub" id="manual-sub">Føres på Ruben.</p>
+    <div class="field-label">Dato</div>
+    <input type="date" id="manual-date" class="pause-input" />
+    <div class="time-row">
+      <div>
+        <div class="field-label">Start</div>
+        <input type="time" id="manual-start" class="pause-input" />
+      </div>
+      <div>
+        <div class="field-label">Slutt</div>
+        <input type="time" id="manual-end" class="pause-input" />
+      </div>
+    </div>
+    <div class="field-label">Hva jobbet du med?</div>
+    <textarea id="manual-desc" placeholder="F.eks. ryddet lager, kjørte varer, hjalp kunde..."></textarea>
+    <div style="height:1rem"></div>
+    <div class="field-label">Prosjekt</div>
+    <div class="project-toggle" id="manual-project-toggle">
+      <button data-project="BRAMS" class="active">BRAMS</button>
+      <button data-project="Annet">Annet</button>
+    </div>
+    <div class="field-label">Hvor lenge hadde du pause? (minutter)</div>
+    <input type="number" id="manual-pause" class="pause-input" placeholder="0" min="0" inputmode="numeric" />
+    <div class="modal-error" id="manual-error"></div>
+    <div class="modal-actions">
+      <button class="btn-modal-cancel" id="manual-cancel-btn">Avbryt</button>
+      <button class="btn-modal-save"   id="manual-save-btn">Lagre økt</button>
+    </div>
+  </div>
+</div>
+
+<!-- EKSPORT-MODAL -->
+<div class="modal-backdrop" id="export-backdrop">
+  <div class="modal">
+    <h2>Eksporter månedsoversikt</h2>
+    <p class="sub">Lager en CSV-fil som kan åpnes i Excel.</p>
+    <div class="field-label">Måned</div>
+    <select id="export-month" class="export-select"></select>
+    <div class="field-label">Prosjekt</div>
+    <select id="export-project" class="export-select">
+      <option value="BRAMS">BRAMS</option>
+      <option value="Annet">Annet</option>
+      <option value="*">Alle</option>
+    </select>
+    <div class="field-label">Person</div>
+    <select id="export-person" class="export-select">
+      <option value="*">Alle</option>
+      <option value="Ruben">Ruben</option>
+      <option value="Miriam">Miriam</option>
+    </select>
+    <div class="export-summary" id="export-summary">Laster timer...</div>
+    <div class="modal-actions">
+      <button class="btn-modal-cancel" id="export-cancel-btn">Avbryt</button>
+      <button class="btn-modal-save"   id="export-go-btn">Last ned CSV</button>
     </div>
   </div>
 </div>
@@ -361,6 +489,7 @@
 <script>
 const KEY = 'timefoering_v1';
 const SESSION_KEY = 'timefoering_session';
+let currentProject = 'BRAMS';
 const API = 'https://script.google.com/macros/s/AKfycbxA2Fy5uxBe-vHlzmVqpitMPQDLj416zl9nGCnH8QpzDWEf2QEOLXbK6M61pDTP1CGM/exec';
 
 let currentUser = 'Ruben';
@@ -416,6 +545,7 @@ function setRunning(on) {
   elStart.disabled = on;
   elStop.disabled  = !on;
   elCancel.style.display = on ? 'block' : 'none';
+  document.getElementById('btn-manual').style.display = on ? 'none' : 'block';
 }
 
 function tick() { elDigits.textContent = formatDuration(Date.now() - startTime); }
@@ -437,6 +567,7 @@ function stopTimer() {
   elMDesc.value = '';
   elMErr.style.display = 'none';
   elMPause.value = '';
+  setProject('BRAMS');
   elModal.classList.add('open');
   setTimeout(function() { elMDesc.focus(); }, 100);
 }
@@ -451,10 +582,14 @@ function saveFromModal() {
   var ms = (endSnapshot - startTime) - (pauseMinutes * 60000);
   if (ms < 0) ms = 0;
   var hours = parseFloat((ms / 3600000).toFixed(2));
-  var fullDesc = desc + (pauseMinutes > 0 ? ' [Pause: ' + pauseMinutes + ' min]' : '');
+  // Prosjektet legges som tagg først i beskrivelsen, f.eks. "[BRAMS] ...",
+  // slik at det lagres i Google Sheet uten endringer i Apps Script.
+  var fullDesc = '[' + (currentProject || 'Annet') + '] ' +
+    desc + (pauseMinutes > 0 ? ' [Pause: ' + pauseMinutes + ' min]' : '');
   saveEntry({
     id: Date.now(),
     person: currentUser,
+    project: currentProject,
     date: formatDate(startTime),
     start: formatTime(startTime),
     end: formatTime(endSnapshot),
@@ -530,46 +665,212 @@ function deleteEntry(id) {
   }, 'Slett denne raden?');
 }
 
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+// Leser prosjekt-taggen fra starten av beskrivelsen: "[BRAMS] tekst" -> { project: 'BRAMS', text: 'tekst' }
+function splitProject(e) {
+  var d = String(e.description == null ? '' : e.description);
+  var m = d.match(/^\[([^\]]+)\]\s*/);
+  if (m && m[1].indexOf('Pause:') !== 0) return { project: m[1], text: d.slice(m[0].length) };
+  // Økter uten merke er fra før prosjektvalget kom (før des. 2026), og alle de var BRAMS
+  return { project: e.project || 'BRAMS', text: d };
+}
+
+function markToggle(containerId, p) {
+  document.querySelectorAll('#' + containerId + ' button').forEach(function(b) {
+    b.classList.toggle('active', b.dataset.project === p);
+  });
+}
+function setProject(p) { currentProject = p; markToggle('project-toggle', p); }
+
+// Henter alle timer fra Google Sheet, med localStorage som reserve uten nett
+function loadEntries() {
+  return fetch(API + '?action=getAll')
+    .then(function(r) { return r.json(); })
+    .then(function(entries) { return { entries: entries.slice().reverse(), online: true }; })
+    .catch(function() { return { entries: getEntries(), online: false }; });
+}
+
+function entryCard(e) {
+  var sp = splitProject(e);
+  return '<div class="entry-card">' +
+    '<div class="entry-dot ' + escapeHtml(String(e.person).toLowerCase()) + '"></div>' +
+    '<div class="entry-info">' +
+      '<div class="entry-row1"><span class="entry-name">' + escapeHtml(e.person) + '</span>' +
+        '<span class="entry-hours">' + escapeHtml(e.hours) + ' t</span>' +
+        (sp.project ? '<span class="entry-tag">' + escapeHtml(sp.project) + '</span>' : '') +
+      '</div>' +
+      '<div class="entry-row2">' + escapeHtml(e.date) + ' · ' + escapeHtml(e.start) + '–' + escapeHtml(e.end) + '</div>' +
+      '<div class="entry-desc">' + escapeHtml(sp.text) + '</div>' +
+    '</div>' +
+  '</div>';
+}
+
 function renderHistory() {
   elList.innerHTML = '<div class="empty-state"><div class="icon">⏳</div>Laster logg...</div>';
-  fetch(API + '?action=getAll')
-    .then(function(r) { return r.json(); })
-    .then(function(entries) {
-      if (!entries.length) {
-        elList.innerHTML = '<div class="empty-state"><div class="icon">📭</div>Ingen timer registrert ennå</div>';
-        return;
-      }
-      // Nyeste først
-      entries.reverse();
-      elList.innerHTML = entries.map(function(e, i) {
-        return '<div class="entry-card">' +
-          '<div class="entry-dot ' + String(e.person).toLowerCase() + '"></div>' +
-          '<div class="entry-info">' +
-            '<div class="entry-row1"><span class="entry-name">' + e.person + '</span><span class="entry-hours">' + e.hours + ' t</span></div>' +
-            '<div class="entry-row2">' + e.date + ' · ' + e.start + '–' + e.end + '</div>' +
-            '<div class="entry-desc">' + e.description + '</div>' +
-          '</div>' +
-        '</div>';
-      }).join('');
-    })
-    .catch(function() {
-      // Fallback til localStorage hvis ingen nett
-      var entries = getEntries();
-      if (!entries.length) {
-        elList.innerHTML = '<div class="empty-state"><div class="icon">📭</div>Ingen timer registrert ennå</div>';
-        return;
-      }
-      elList.innerHTML = entries.map(function(e) {
-        return '<div class="entry-card">' +
-          '<div class="entry-dot ' + e.person.toLowerCase() + '"></div>' +
-          '<div class="entry-info">' +
-            '<div class="entry-row1"><span class="entry-name">' + e.person + '</span><span class="entry-hours">' + e.hours + ' t</span></div>' +
-            '<div class="entry-row2">' + e.date + ' · ' + e.start + '–' + e.end + '</div>' +
-            '<div class="entry-desc">' + e.description + '</div>' +
-          '</div>' +
-        '</div>';
-      }).join('');
-    });
+  loadEntries().then(function(res) {
+    if (!res.entries.length) {
+      elList.innerHTML = '<div class="empty-state"><div class="icon">📭</div>Ingen timer registrert ennå</div>';
+      return;
+    }
+    elList.innerHTML = res.entries.map(entryCard).join('');
+  });
+}
+
+// ── GLEMT ØKT ──
+var elManual   = document.getElementById('manual-backdrop');
+var elManDate  = document.getElementById('manual-date');
+var elManStart = document.getElementById('manual-start');
+var elManEnd   = document.getElementById('manual-end');
+var elManDesc  = document.getElementById('manual-desc');
+var elManPause = document.getElementById('manual-pause');
+var elManErr   = document.getElementById('manual-error');
+var manualProject = 'BRAMS';
+
+function openManual() {
+  elManDate.value = formatDate(new Date());
+  elManDate.max = formatDate(new Date());
+  elManStart.value = '';
+  elManEnd.value = '';
+  elManDesc.value = '';
+  elManPause.value = '';
+  elManErr.style.display = 'none';
+  manualProject = 'BRAMS';
+  markToggle('manual-project-toggle', manualProject);
+  document.getElementById('manual-sub').textContent = 'Føres på ' + currentUser + '.';
+  elManual.classList.add('open');
+}
+
+function manualError(msg) { elManErr.textContent = msg; elManErr.style.display = 'block'; }
+
+function saveManual() {
+  var date = elManDate.value, start = elManStart.value, end = elManEnd.value;
+  var desc = elManDesc.value.trim();
+  elManErr.style.display = 'none';
+  if (!date)  return manualError('Velg dato.');
+  if (date > formatDate(new Date())) return manualError('Datoen kan ikke være frem i tid.');
+  if (!start || !end) return manualError('Fyll inn start og slutt.');
+  var toMin = function(t) { var p = t.split(':'); return parseInt(p[0], 10) * 60 + parseInt(p[1], 10); };
+  var minutes = toMin(end) - toMin(start);
+  if (minutes <= 0) return manualError('Slutt må være etter start.');
+  if (!desc) return manualError('Beskrivelse er påkrevd.');
+  var pauseMinutes = parseInt(elManPause.value, 10);
+  if (!(pauseMinutes > 0)) pauseMinutes = 0;
+  if (pauseMinutes >= minutes) return manualError('Pausen er like lang som hele økten.');
+
+  var hours = parseFloat(((minutes - pauseMinutes) / 60).toFixed(2));
+  var fullDesc = '[' + (manualProject || 'Annet') + '] ' +
+    desc + (pauseMinutes > 0 ? ' [Pause: ' + pauseMinutes + ' min]' : '');
+  saveEntry({
+    id: Date.now(),
+    person: currentUser,
+    project: manualProject,
+    date: date,
+    start: start,
+    end: end,
+    hours: hours,
+    description: fullDesc
+  });
+  elManual.classList.remove('open');
+  showToast('✓ ' + hours + 't lagt inn for ' + currentUser);
+}
+
+// ── EKSPORT ──
+var MONTHS = ['januar','februar','mars','april','mai','juni','juli','august','september','oktober','november','desember'];
+var elExport  = document.getElementById('export-backdrop');
+var elExMonth = document.getElementById('export-month');
+var elExProj  = document.getElementById('export-project');
+var elExPers  = document.getElementById('export-person');
+var elExSum   = document.getElementById('export-summary');
+var exportEntries = null;
+
+function filteredExport() {
+  var month = elExMonth.value, proj = elExProj.value, pers = elExPers.value;
+  return (exportEntries || []).filter(function(e) {
+    if (String(e.date).slice(0, 7) !== month) return false;
+    if (pers !== '*' && e.person !== pers) return false;
+    if (proj !== '*' && splitProject(e).project !== proj) return false;
+    return true;
+  }).sort(function(a, b) {
+    return (a.date + a.start).localeCompare(b.date + b.start);
+  });
+}
+
+function sumHours(rows) {
+  return rows.reduce(function(s, e) { return s + (parseFloat(String(e.hours).replace(',', '.')) || 0); }, 0);
+}
+function nok(n) { return (Math.round(n * 100) / 100).toString().replace('.', ','); }
+
+function updateExportSummary() {
+  if (!exportEntries) return;
+  var rows = filteredExport();
+  elExSum.textContent = rows.length
+    ? rows.length + (rows.length === 1 ? ' økt · ' : ' økter · ') + nok(sumHours(rows)) + (sumHours(rows) === 1 ? ' time' : ' timer')
+    : 'Ingen timer for dette valget.';
+}
+
+function openExport() {
+  exportEntries = null;
+  elExSum.textContent = 'Laster timer...';
+  elExport.classList.add('open');
+  loadEntries().then(function(res) {
+    exportEntries = res.entries;
+    // Måneder som finnes i loggen, pluss inneværende måned
+    var now = new Date();
+    var cur = now.getFullYear() + '-' + pad(now.getMonth() + 1);
+    var set = {}; set[cur] = true;
+    exportEntries.forEach(function(e) { var m = String(e.date).slice(0, 7); if (/^\d{4}-\d{2}$/.test(m)) set[m] = true; });
+    var months = Object.keys(set).sort().reverse();
+    elExMonth.innerHTML = months.map(function(m) {
+      return '<option value="' + m + '">' + MONTHS[parseInt(m.slice(5), 10) - 1] + ' ' + m.slice(0, 4) + '</option>';
+    }).join('');
+    updateExportSummary();
+    if (!res.online) elExSum.textContent += ' (uten nett – bare timer lagret på denne enheten)';
+  });
+}
+
+function csvCell(v) {
+  var s = String(v == null ? '' : v);
+  return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+function doExport() {
+  var rows = filteredExport();
+  if (!rows.length) { showToast('Ingen timer å eksportere'); return; }
+  // Semikolon og desimalkomma slik at norsk Excel åpner fila riktig
+  var lines = [['Dato', 'Person', 'Prosjekt', 'Start', 'Slutt', 'Timer', 'Beskrivelse'].join(';')];
+  rows.forEach(function(e) {
+    var sp = splitProject(e);
+    lines.push([e.date, e.person, sp.project, e.start, e.end, nok(parseFloat(String(e.hours).replace(',', '.')) || 0), sp.text].map(csvCell).join(';'));
+  });
+  lines.push(['', '', '', '', 'Sum', nok(sumHours(rows)), ''].join(';'));
+  var csv = '﻿' + lines.join('\r\n');
+
+  var name = 'timer-' + (elExProj.value === '*' ? 'alle' : elExProj.value.toLowerCase()) +
+    (elExPers.value === '*' ? '' : '-' + elExPers.value.toLowerCase()) + '-' + elExMonth.value + '.csv';
+  var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+
+  // På mobil: bruk dele-arket (fungerer også i hjemskjerm-modus på iPhone)
+  try {
+    var file = new File([blob], name, { type: 'text/csv' });
+    if (navigator.canShare && navigator.canShare({ files: [file] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
+      navigator.share({ files: [file], title: name }).catch(function() {});
+      elExport.classList.remove('open');
+      return;
+    }
+  } catch(e) {}
+
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+  elExport.classList.remove('open');
+  showToast('✓ ' + name + ' lastet ned');
 }
 
 function startNewPeriod() {
@@ -599,6 +900,19 @@ elCancel.addEventListener('click', cancelTimer);
 document.getElementById('modal-save-btn').addEventListener('click', saveFromModal);
 document.getElementById('modal-cancel-btn').addEventListener('click', cancelModal);
 document.getElementById('btn-newperiod').addEventListener('click', startNewPeriod);
+document.getElementById('btn-export').addEventListener('click', openExport);
+document.getElementById('export-cancel-btn').addEventListener('click', function() { elExport.classList.remove('open'); });
+document.getElementById('export-go-btn').addEventListener('click', doExport);
+[elExMonth, elExProj, elExPers].forEach(function(el) { el.addEventListener('change', updateExportSummary); });
+document.querySelectorAll('#project-toggle button').forEach(function(btn) {
+  btn.addEventListener('click', function() { setProject(btn.dataset.project); });
+});
+document.querySelectorAll('#manual-project-toggle button').forEach(function(btn) {
+  btn.addEventListener('click', function() { manualProject = btn.dataset.project; markToggle('manual-project-toggle', manualProject); });
+});
+document.getElementById('btn-manual').addEventListener('click', openManual);
+document.getElementById('manual-cancel-btn').addEventListener('click', function() { elManual.classList.remove('open'); });
+document.getElementById('manual-save-btn').addEventListener('click', saveManual);
 document.getElementById('nav-timer').addEventListener('click', function() { showPage('timer'); });
 document.getElementById('nav-history').addEventListener('click', function() { showPage('history'); });
 document.querySelectorAll('.user-toggle button').forEach(function(btn) {
