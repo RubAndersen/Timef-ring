@@ -35,7 +35,9 @@
         --text: #f3f4f6;
         --muted: #9ca3af;
         --border: #2a2d33;
+        --ink: #4b5563;   /* lysere grå, så mørke knapper synes mot mørk bakgrunn */
       }
+      :root .btn-modal-cancel { background: var(--border); color: var(--text); }
     }
 
     body {
@@ -452,8 +454,16 @@
   <div class="modal">
     <h2>Eksporter månedsoversikt</h2>
     <p class="sub">Lager en CSV-fil som kan åpnes i Excel.</p>
-    <div class="field-label">Måned</div>
-    <select id="export-month" class="export-select"></select>
+    <div class="time-row">
+      <div>
+        <div class="field-label">Fra måned</div>
+        <select id="export-from" class="export-select"></select>
+      </div>
+      <div>
+        <div class="field-label">Til måned</div>
+        <select id="export-to" class="export-select"></select>
+      </div>
+    </div>
     <div class="field-label">Prosjekt</div>
     <select id="export-project" class="export-select">
       <option value="BRAMS">BRAMS</option>
@@ -782,16 +792,25 @@ function saveManual() {
 // ── EKSPORT ──
 var MONTHS = ['januar','februar','mars','april','mai','juni','juli','august','september','oktober','november','desember'];
 var elExport  = document.getElementById('export-backdrop');
-var elExMonth = document.getElementById('export-month');
+var elExFrom  = document.getElementById('export-from');
+var elExTo    = document.getElementById('export-to');
 var elExProj  = document.getElementById('export-project');
 var elExPers  = document.getElementById('export-person');
 var elExSum   = document.getElementById('export-summary');
 var exportEntries = null;
 
+// Fra/til i riktig rekkefølge, selv om de er valgt «baklengs»
+function exportRange() {
+  var a = elExFrom.value, b = elExTo.value;
+  return a <= b ? [a, b] : [b, a];
+}
+function monthName(m) { return MONTHS[parseInt(m.slice(5), 10) - 1] + ' ' + m.slice(0, 4); }
+
 function filteredExport() {
-  var month = elExMonth.value, proj = elExProj.value, pers = elExPers.value;
+  var range = exportRange(), proj = elExProj.value, pers = elExPers.value;
   return (exportEntries || []).filter(function(e) {
-    if (String(e.date).slice(0, 7) !== month) return false;
+    var m = String(e.date).slice(0, 7);
+    if (m < range[0] || m > range[1]) return false;
     if (pers !== '*' && e.person !== pers) return false;
     if (proj !== '*' && splitProject(e).project !== proj) return false;
     return true;
@@ -825,9 +844,15 @@ function openExport() {
     var set = {}; set[cur] = true;
     exportEntries.forEach(function(e) { var m = String(e.date).slice(0, 7); if (/^\d{4}-\d{2}$/.test(m)) set[m] = true; });
     var months = Object.keys(set).sort().reverse();
-    elExMonth.innerHTML = months.map(function(m) {
-      return '<option value="' + m + '">' + MONTHS[parseInt(m.slice(5), 10) - 1] + ' ' + m.slice(0, 4) + '</option>';
-    }).join('');
+    var opts = months.map(function(m) { return '<option value="' + m + '">' + monthName(m) + '</option>'; }).join('');
+    elExFrom.innerHTML = opts;
+    elExTo.innerHTML = opts;
+    // Standard: forrige måned (den man vanligvis rapporterer), ellers nyeste
+    var prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    var prevKey = prev.getFullYear() + '-' + pad(prev.getMonth() + 1);
+    var def = set[prevKey] ? prevKey : months[0];
+    elExFrom.value = def;
+    elExTo.value = def;
     updateExportSummary();
     if (!res.online) elExSum.textContent += ' (uten nett – bare timer lagret på denne enheten)';
   });
@@ -843,15 +868,30 @@ function doExport() {
   if (!rows.length) { showToast('Ingen timer å eksportere'); return; }
   // Semikolon og desimalkomma slik at norsk Excel åpner fila riktig
   var lines = [['Dato', 'Person', 'Prosjekt', 'Start', 'Slutt', 'Timer', 'Beskrivelse'].join(';')];
+  var range = exportRange();
+  var multi = range[0] !== range[1];
+  var monthRows = [];
+  function flushMonth() {
+    // Delsum per måned når perioden går over flere måneder
+    if (multi && monthRows.length) {
+      lines.push(['', '', '', '', 'Sum ' + monthName(String(monthRows[0].date).slice(0, 7)), nok(sumHours(monthRows)), ''].map(csvCell).join(';'));
+      lines.push('');
+    }
+    monthRows = [];
+  }
   rows.forEach(function(e) {
+    if (monthRows.length && String(monthRows[0].date).slice(0, 7) !== String(e.date).slice(0, 7)) flushMonth();
+    monthRows.push(e);
     var sp = splitProject(e);
     lines.push([e.date, e.person, sp.project, e.start, e.end, nok(parseFloat(String(e.hours).replace(',', '.')) || 0), sp.text].map(csvCell).join(';'));
   });
-  lines.push(['', '', '', '', 'Sum', nok(sumHours(rows)), ''].join(';'));
+  flushMonth();
+  lines.push(['', '', '', '', multi ? 'Sum totalt' : 'Sum', nok(sumHours(rows)), ''].join(';'));
   var csv = '﻿' + lines.join('\r\n');
 
   var name = 'timer-' + (elExProj.value === '*' ? 'alle' : elExProj.value.toLowerCase()) +
-    (elExPers.value === '*' ? '' : '-' + elExPers.value.toLowerCase()) + '-' + elExMonth.value + '.csv';
+    (elExPers.value === '*' ? '' : '-' + elExPers.value.toLowerCase()) + '-' +
+    range[0] + (multi ? '_til_' + range[1] : '') + '.csv';
   var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
 
   // På mobil: bruk dele-arket (fungerer også i hjemskjerm-modus på iPhone)
@@ -903,7 +943,7 @@ document.getElementById('btn-newperiod').addEventListener('click', startNewPerio
 document.getElementById('btn-export').addEventListener('click', openExport);
 document.getElementById('export-cancel-btn').addEventListener('click', function() { elExport.classList.remove('open'); });
 document.getElementById('export-go-btn').addEventListener('click', doExport);
-[elExMonth, elExProj, elExPers].forEach(function(el) { el.addEventListener('change', updateExportSummary); });
+[elExFrom, elExTo, elExProj, elExPers].forEach(function(el) { el.addEventListener('change', updateExportSummary); });
 document.querySelectorAll('#project-toggle button').forEach(function(btn) {
   btn.addEventListener('click', function() { setProject(btn.dataset.project); });
 });
